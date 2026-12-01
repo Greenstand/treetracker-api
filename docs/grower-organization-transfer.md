@@ -1,6 +1,6 @@
 # NDM grower organization transfer history
 
-Added through the Admin Panel integration. Migration `20261122110000-grower-organization-transfer-audit` records platform-admin transfers of a grower's current primary organization.
+Added through the Admin Panel integration. Migration `20261122110000-grower-organization-transfer-audit` originally recorded platform-admin primary-organization transfers. The table name is retained for compatibility; new operations follow the [multi-organization membership model](multi-organization-membership.md).
 
 ```mermaid
 erDiagram
@@ -20,6 +20,6 @@ erDiagram
     }
 ```
 
-The Admin API locks the grower, verifies the exact profile version and platform role, updates current NDM organization links and closes active project memberships in the previous primary organization. It writes authenticated actor UUID/name, mandatory reason and affected project UUIDs atomically. The Stakeholder `project_grower_event` table also receives one removal event per closed project. Historical sessions/captures/contracts/payments and staff Keycloak/Stripe identities are unchanged. This is not a historical ownership migration.
+The Admin API locks the grower, verifies the exact profile version and platform role, and adds/reactivates the requested organization link. Existing memberships and project enrollments remain active; no project-removal events are emitted. The `20261201090000-grower-membership-operation-audit` migration labels historical records `legacy_transfer`, new additions `membership_add` and explicitly confirmed project allocations `allocation_correction`. New membership-only changes never move sessions/captures/contracts/payments or staff Keycloak/Stripe identities. The allocation audit records previous ownership and exact affected IDs when observations are explicitly reassigned.
 
-Organization UUIDs refer to Stakeholder; actor UUIDs refer to Keycloak. No cross-service foreign keys are added. API request replay is idempotent. Applied in verified dev only, with rollback rehearsal and disposable synthetic tests for conflicts, membership move and audit attribution. Down migration drops audit history.
+Organization UUIDs refer to Stakeholder; actor UUIDs refer to Keycloak. No cross-service foreign keys are added. API request replay is idempotent. Applied in verified dev only, with rollback rehearsal and disposable synthetic tests for conflicts, concurrent memberships and audit attribution. Down migration drops audit history.
