@@ -3,7 +3,6 @@ patchesStrategicMerge:
 - database-migration-connection-sealed-secret.yaml
 - deployment.yaml
 - mapping.yaml
-- rabbitmq-connection-sealed-secret.yaml
 images:
 - name: greenstand/treetracker-api
   newTag: 1.34.0

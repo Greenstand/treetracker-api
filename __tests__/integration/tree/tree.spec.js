@@ -1,14 +1,11 @@
 const request = require('supertest');
 const { expect } = require('chai');
 const uuid = require('uuid');
-const sinon = require('sinon');
-const Broker = require('rascal').BrokerAsPromised;
 const app = require('../../../server/app');
 const tag2 = require('../../mock/tag2.json');
 const tree2 = require('../../mock/tree2.json');
 const tree1 = require('../../mock/tree1.json');
 const capture1 = require('../../mock/capture1.json');
-const domain_event1 = require('../../mock/domain_event1.json');
 const grower_account1 = require('../../mock/grower_account1.json');
 const { knex, addTree, delTree, addCapture } = require('../../utils');
 
@@ -24,20 +21,7 @@ describe('/trees', () => {
   const modTree = { ...tree2, attributes: { entries: tree2.attributes } };
 
   const updatedModTree = { ...modTree, ...treeUpdates };
-  let brokerStub;
-
   before(async () => {
-    brokerStub = sinon.stub(Broker, 'create').resolves({
-      publish: () => {
-        return {
-          on: (state, callback) => {
-            if (state === 'success') callback();
-            return { on: () => {} };
-          },
-        };
-      },
-    });
-
     const growerAccount1 = await knex('grower_account')
       .insert({
         ...grower_account1,
@@ -58,7 +42,6 @@ describe('/trees', () => {
   });
 
   after(async () => {
-    brokerStub.restore();
     await knex('capture').del();
     await knex('tree').del();
     await knex('grower_account').del();
@@ -74,7 +57,6 @@ describe('/trees', () => {
         latest_capture_id: uuid.v4(),
         attributes: { entries: tree1.attributes },
       });
-      await knex('domain_event').insert({ ...domain_event1 });
     });
 
     it('should create a tree', async () => {
@@ -103,24 +85,8 @@ describe('/trees', () => {
         .expect(200);
     });
 
-    it('should resend tree created event if it wasnt successful last time and tree already exists', async () => {
-      await request(app)
-        .post(`/trees`)
-        .send({ ...tree2, id: tree1.id })
-        .set('Accept', 'application/json')
-        .expect(200);
-
-      // added a timer to confirm this because the function call in the API is not 'awaited'
-      await new Promise((resolve) => setTimeout(resolve, 2000));
-      const numOfEmittedEvents = await knex('domain_event')
-        .count()
-        .where({ status: 'sent' });
-      expect(+numOfEmittedEvents[0].count).to.eql(2);
-    });
-
     after(async () => {
       await delTree(tree1.id);
-      await knex('domain_event').del();
     });
   });
 

@@ -1,6 +1,5 @@
 const Session = require('../infra/database/Session');
 const Tree = require('../models/tree');
-const QueueService = require('./QueueService');
 
 class TreeService {
   constructor() {
@@ -23,18 +22,9 @@ class TreeService {
   async createTree(treeObject) {
     try {
       await this._session.beginTransaction();
-      const { tree, domainEvent, status } = await this._tree.createTree(
-        treeObject,
-      );
+      const { tree, status } = await this._tree.createTree(treeObject);
 
       await this._session.commitTransaction();
-
-      if (domainEvent) {
-        const queueService = new QueueService(this._session);
-        await queueService.init();
-        queueService.publishTreeCreatedMessage(domainEvent);
-        queueService.tearDown();
-      }
 
       return { tree, status };
     } catch (e) {

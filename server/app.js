@@ -5,7 +5,6 @@ const cors = require('cors');
 const { join } = require('path');
 
 // const Sentry = require('@sentry/node');
-const { EventHandlerService } = require('./services/EventHandlerService');
 const { errorHandler, handlerWrapper } = require('./utils/utils');
 const swaggerDocument = require('./handlers/swaggerDoc');
 const HttpError = require('./utils/HttpError');
@@ -76,10 +75,5 @@ const { version } = require('../package.json');
 app.get('*', function (req, res) {
   res.status(200).send(version);
 });
-
-const eventHandlerService = new EventHandlerService();
-(async () => {
-  await eventHandlerService.registerEventHandlers();
-})();
 
 module.exports = app;

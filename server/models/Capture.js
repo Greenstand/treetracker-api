@@ -1,6 +1,4 @@
-const DomainEvent = require('./DomainEvent');
 const knex = require('../infra/database/knex');
-const { DomainEventTypes } = require('../utils/enums');
 const TreeRepository = require('../repositories/TreeRepository');
 const CaptureRepository = require('../repositories/CaptureRepository');
 
@@ -52,28 +50,6 @@ class Capture {
       species_id,
       session_id,
       device_configuration_id,
-    });
-  }
-
-  static CaptureCreated({
-    id,
-    reference_id,
-    lat,
-    lon,
-    grower_account_id,
-    attributes,
-    captured_at,
-  }) {
-    return Object.freeze({
-      id,
-      reference_id,
-      approved: true,
-      type: 'CaptureCreated',
-      lat,
-      lon,
-      grower_account_id,
-      attributes,
-      captured_at,
     });
   }
 
@@ -158,8 +134,6 @@ class Capture {
   }
 
   async createCapture(captureObject) {
-    const domainEventModel = new DomainEvent(this._session);
-
     const location = knex.raw(
       `ST_PointFromText('POINT(${captureObject.lon} ${captureObject.lat})', 4326)`,
     );
@@ -184,62 +158,13 @@ class Capture {
           id: existingCapture.id,
           status: 'active',
         });
-
-        const captureToRaise = this.constructor.CaptureCreated({
-          ...updatedCapture,
-        });
-
-        const newDomainEvent = await domainEventModel.raiseEvent(
-          captureToRaise,
-        );
-        return {
-          domainEvent: newDomainEvent,
-          capture: this._response(updatedCapture),
-          status: 200,
-        };
+        return { capture: this._response(updatedCapture), status: 200 };
       }
-      // get capture populated with join details
-      const captureWithFullDetails = await this.getCaptureById(newCapture.id);
-      const domainEvent = await domainEventModel.getDomainEvent(
-        captureWithFullDetails.id,
-        DomainEventTypes.CaptureCreated,
-      );
-      if (!domainEvent) {
-        const captureToRaise = this.constructor.CaptureCreated({
-          ...captureWithFullDetails,
-        });
-        const newDomainEvent = await domainEventModel.raiseEvent(
-          captureToRaise,
-        );
-        return {
-          domainEvent: newDomainEvent,
-          capture: this._response(captureWithFullDetails),
-          status: 200,
-        };
-      }
-      if (domainEvent.status !== 'sent') {
-        return {
-          domainEvent,
-          capture: captureWithFullDetails,
-          status: 200,
-        };
-      }
-      return { capture: this._response(existingCapture), status: 200 };
+      return { capture: await this.getCaptureById(newCapture.id), status: 200 };
     }
+
     const createdCapture = await this._captureRepository.create(newCapture);
-    const captureCreatedToRaise = this.constructor.CaptureCreated({
-      ...createdCapture,
-    });
-
-    const domainEvent = await domainEventModel.raiseEvent(
-      captureCreatedToRaise,
-    );
-
-    return {
-      domainEvent,
-      capture: this._response(createdCapture),
-      status: 201,
-    };
+    return { capture: this._response(createdCapture), status: 201 };
   }
 
   async updateCapture(captureObject) {

@@ -3,7 +3,6 @@ const request = require('supertest');
 const sinon = require('sinon');
 const { expect } = require('chai');
 const uuid = require('uuid');
-const Broker = require('rascal').BrokerAsPromised;
 const LegacyAPI = require('../../../server/services/LegacyAPIService');
 const app = require('../../../server/app');
 const capture2 = require('../../mock/capture2.json');
@@ -12,24 +11,11 @@ const attributes = require('../../mock/attributes.json');
 const tag2 = require('../../mock/tag2.json');
 const grower_account1 = require('../../mock/grower_account1.json');
 const grower_account2 = require('../../mock/grower_account2.json');
-const domain_event2 = require('../../mock/domain_event2.json');
 const tree1 = require('../../mock/tree1.json');
 const { knex, addCapture, addTree } = require('../../utils');
 
 describe('/captures', () => {
-  let brokerStub;
-
   before(async () => {
-    brokerStub = sinon.stub(Broker, 'create').resolves({
-      publish: () => {
-        return {
-          on: (state, callback) => {
-            if (state === 'success') callback();
-            return { on: () => {} };
-          },
-        };
-      },
-    });
     const growerAccount1 = await knex('grower_account')
       .insert({
         ...grower_account1,
@@ -58,7 +44,6 @@ describe('/captures', () => {
   });
 
   after(async () => {
-    brokerStub.restore();
     await knex('capture_tag').del();
     await knex('tag').del();
     await knex('capture').del();
@@ -90,12 +75,12 @@ describe('/captures', () => {
         estimated_geometric_location: 'POINT(50 50)',
         updated_at: '2022-02-01 11:11:11',
       });
-      await knex('domain_event').insert({ ...domain_event2 });
     });
 
     after(async () => {
+      await knex('capture_tag').del();
+      await knex('tag').del();
       await knex('capture').del();
-      await knex('domain_event').del();
     });
 
     it('should create a capture', async () => {
@@ -164,7 +149,7 @@ describe('/captures', () => {
       });
     });
 
-    it('should resend capture created event if it wasnt successful last time and capture already exists', async () => {
+    it('should still approve the legacy tree when the capture already exists', async () => {
       await request(app)
         .post(`/captures`)
         .send({
@@ -187,16 +172,9 @@ describe('/captures', () => {
           organizationId: legacyExtraObjects.organization_id,
         }),
       ).eql(true);
-
-      // added a timer to confirm this because the function call in the API is a callback function not 'awaited'
-      await new Promise((resolve) => setTimeout(resolve, 2000));
-      const numOfEmittedEvents = await knex('domain_event')
-        .count()
-        .where({ status: 'sent' });
-      expect(+numOfEmittedEvents[0].count).to.eql(2);
     });
 
-    it(`Should handle capture without existing domain event`, async () => {
+    it(`Should handle a capture that already exists`, async () => {
       const id = uuid.v4();
       await addCapture({
         ...capture1,
@@ -216,12 +194,6 @@ describe('/captures', () => {
         .set('Accept', 'application/json')
         .set('Authorization', 'jwt_token')
         .expect(200);
-
-      await new Promise((resolve) => setTimeout(resolve, 2000));
-      const numOfEmittedEvents = await knex('domain_event')
-        .count()
-        .where({ status: 'sent' });
-      expect(+numOfEmittedEvents[0].count).to.eql(3);
     });
 
     it(`Should handle capture that is currently rejected`, async () => {
@@ -247,12 +219,28 @@ describe('/captures', () => {
         .expect(200);
 
       expect(result.body.status).eql('active');
+    });
 
-      await new Promise((resolve) => setTimeout(resolve, 2000));
-      const numOfEmittedEvents = await knex('domain_event')
-        .count()
-        .where({ status: 'sent' });
-      expect(+numOfEmittedEvents[0].count).to.eql(4);
+    it('should return the capture tags when a duplicate is sent', async () => {
+      const id = uuid.v4();
+      await addCapture({
+        ...capture1,
+        reference_id: 20123,
+        id,
+        estimated_geometric_location: 'POINT(50 50)',
+        updated_at: '2022-02-01 11:11:11',
+      });
+      await knex('tag').insert(tag2);
+      await knex('capture_tag').insert({ capture_id: id, tag_id: tag2.id });
+
+      const res = await request(app)
+        .post(`/captures`)
+        .send({ ...capture2, ...legacyExtraObjects, id })
+        .set('Accept', 'application/json')
+        .set('Authorization', 'jwt_token')
+        .expect(200);
+
+      expect(res.body.tags).to.eql([tag2.name]);
     });
   });
 
