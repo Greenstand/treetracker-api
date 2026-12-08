@@ -1,3 +1,10 @@
+## [1.34.1](https://github.com/Greenstand/treetracker-api/compare/v1.34.0...v1.34.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* **ci:** bump the test container off jessie ([0dd9b7c](https://github.com/Greenstand/treetracker-api/commit/0dd9b7c4e7a7b07be0b1b6a4d6513b18f0a6044d))
+
 # [1.34.0](https://github.com/Greenstand/treetracker-api/compare/v1.33.4...v1.34.0) (2023-09-08)
 
 
