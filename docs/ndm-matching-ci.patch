@@ -1,0 +1,21 @@
+diff --git a/.github/workflows/ndm-matching.yml b/.github/workflows/ndm-matching.yml
+new file mode 100644
+--- /dev/null
++++ b/.github/workflows/ndm-matching.yml
+@@ -0,0 +1,16 @@
++name: NDM matching owner
++on: [push, pull_request]
++jobs:
++  matching:
++    runs-on: ubuntu-latest
++    defaults:
++      run:
++        working-directory: server/matching
++    steps:
++      - uses: actions/checkout@v4
++      - uses: actions/setup-node@v4
++        with:
++          node-version: 22
++      - run: npm ci --ignore-scripts
++      - run: npm test
++
