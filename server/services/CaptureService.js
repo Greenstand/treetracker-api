@@ -1,6 +1,5 @@
 const Capture = require('../models/Capture');
 const Session = require('../infra/database/Session');
-const QueueService = require('./QueueService');
 const LegacyAPI = require('./LegacyAPIService');
 
 class CaptureService {
@@ -43,17 +42,12 @@ class CaptureService {
       const age = captureObject.age === 'over_two_years' ? 2 : 0;
 
       await this._session.beginTransaction();
-      const { capture, domainEvent, status } =
-        await this._capture.createCapture({ ...captureObject, age });
+      const { capture, status } = await this._capture.createCapture({
+        ...captureObject,
+        age,
+      });
 
       await this._session.commitTransaction();
-
-      if (domainEvent) {
-        const queueService = new QueueService(this._session);
-        await queueService.init();
-        queueService.publishCaptureCreatedMessage(domainEvent);
-        queueService.tearDown();
-      }
 
       return { capture, status };
     } catch (e) {
