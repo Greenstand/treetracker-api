@@ -138,7 +138,6 @@ const { randomUUID, randomInt } = require('crypto'),
       treeId: tree,
       treeVersion: detail.candidates[0].version,
       captureVersion: detail.capture.version,
-      reason: 'Synthetic rollback: same physical tree',
       requestId: randomUUID(),
     };
     await assert.rejects(
@@ -150,6 +149,19 @@ const { randomUUID, randomInt } = require('crypto'),
     );
     const result = await flow.decide(context, req, fresh, body);
     assert.equal(result.tree_id, tree);
+    assert.equal(
+      (
+        await db.query(
+          'select reason from treetracker.capture_matching_event where capture_id=$1',
+          [fresh],
+        )
+      ).rows[0].reason,
+      null,
+    );
+    assert(
+      (await flow.decide(context, req, fresh, { ...body, reason: '   ' }))
+        .replayed,
+    );
     assert((await flow.decide(context, req, fresh, body)).replayed);
     await assert.rejects(
       flow.decide(context, req, fresh, { ...body, reason: 'Changed reason' }),

@@ -12,7 +12,7 @@ A verifier uses the existing `verify_captures` organization permission; organiza
 
 ## Commands and audit
 
-`GET /admin/matching` accepts bounded pagination and optional session/project/capture/date filters. `GET /:captureId` returns the current capture, policy and up to fifty candidates; truncation is explicit. `GET /:captureId/trees/:treeId/history` returns scoped paginated observation photos. `GET /history` lists organization-scoped matching audit. `POST /:captureId/decision` requires a request UUID, reason, capture version, and either a candidate tree UUID/version or explicit distinct-new-tree confirmation.
+`GET /admin/matching` accepts bounded pagination and optional session/project/capture/date filters. `GET /:captureId` returns the current capture, policy and up to fifty candidates; truncation is explicit. `GET /:captureId/trees/:treeId/history` returns scoped paginated observation photos. `GET /history` lists organization-scoped matching audit. `POST /:captureId/decision` requires a request UUID, capture version, and either a candidate tree UUID/version or explicit distinct-new-tree confirmation.
 
 The transaction locks idempotency, organization matching scope, involved session allocation keys, capture and target tree. It rechecks approval, versions, scope, date and distance after locks. Existing-tree matching updates `capture.tree_id` and the tree's latest observation snapshot atomically. Unknown incoming species/morphology/age do not erase known tree values, and existing tree attributes are preserved. New-tree matching creates one tree and association atomically. Stale or changed decisions fail instead of overwriting another reviewer. Request hashes protect retries; each capture has one immutable matching event. Corrections need a separate reviewed workflow rather than editing history.
 
@@ -35,7 +35,7 @@ The Admin API session-project correction path shares the matching organization/s
 
 ## UI and fixtures
 
-The NDM screen keeps side-by-side photographs, dates/distances, observation history, skip/pagination, date/project/session/capture filters, grower-profile access and location links. It adds an explicit reason, distinct-tree confirmation and paginated audit trail. Entry points preserve organization plus relevant session/project/capture context: Verify success and unmatched approved cards, Tracking Sessions, grower-session rows and Projects. Dashboard/Captures queue links do not reinterpret legacy numeric capture IDs as NDM UUIDs.
+The NDM screen keeps side-by-side photographs, dates/distances, observation history, skip/pagination, date/project/session/capture filters, grower-profile access and location links. It adds an optional matching note, distinct-tree confirmation and paginated audit trail. Entry points preserve organization plus relevant session/project/capture context: Verify success and unmatched approved cards, Tracking Sessions, grower-session rows and Projects. Dashboard/Captures queue links do not reinterpret legacy numeric capture IDs as NDM UUIDs.
 
 `synthetic-matching-20261208-v1` adds separate labelled examples to the existing FCC and 00ESEA demo projects: three eligible revisits and one distinct-tree example per organization. Baseline 4 November, revisit 7 December; dates are after synthetic registration/enrollment. No existing observations are rewritten. See Admin API `dev/fixtures/matching-observations.cjs`; it defaults to rollback and requires explicit verified-dev application.
 
@@ -54,3 +54,12 @@ The PostgreSQL fixture refuses other databases, runs inside an outer transaction
 The demo package adds a fifth loopback-only owner container; no new public port. Configuration stays outside images. `MATCHING_DATABASE_URL` optionally supplies a dedicated credential. The demo root API points at loopback port 3009; native local testing uses 3019. Plesk must be rebuilt separately; a GitHub push or local native test does not update containers. Production rollout and full legacy integration tests remain separate.
 
 The legacy root CI does not automatically execute this nested Node 22 suite. `docs/ndm-matching-ci.patch` is a maintainer-applicable standalone CI job; current credentials lack workflow write scope, so workflow files are unchanged.
+
+
+## Review aids and optional notes — 10 December 2026
+
+The client displays a ten-segment 1–10 **proximity** score for each eligible candidate and the selected candidate on the capture side. It uses distance alone within the six-metre radius; dates and project ownership remain eligibility rules. It is not an image-similarity score, calibrated probability, or automatic matching decision. Close but visibly different demo candidates deliberately demonstrate this limitation.
+
+Dragging a current candidate photo onto the capture selects it; the verifier must still press Confirm match. The payload includes both IDs and versions; stale or unrelated drags are ignored. Click selection remains available.
+
+Migration `20261210120000-optional-matching-note` makes audit `reason` nullable and bounds any supplied note to 2,000 trimmed characters. Omitted, empty and whitespace-only notes normalize to NULL and share the same idempotency hash. Actor, decision, versions, timestamp, organization/project, distance and policy remain mandatory audit evidence. Existing reasons are preserved. The down migration refuses to fabricate notes if NULL entries already exist. Apply this migration before deploying the optional-note owner/client; the original migration is unchanged.

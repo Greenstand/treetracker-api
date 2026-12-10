@@ -117,7 +117,7 @@ async function decide(s, req, captureId, b) {
   if (!['existing_tree', 'new_tree'].includes(mode))
     throw new DomainError(400, 'Choose an existing or new tree');
   const version = text(b.captureVersion, 'Capture version', true, 100);
-  const reason = text(b.reason, 'Reason', true, 2000);
+  const reason = text(b.reason, 'Reason', false, 2000);
   const tree = mode === 'existing_tree' ? uuid(b.treeId, 'Tree') : null;
   const treeVersion =
     mode === 'existing_tree'
