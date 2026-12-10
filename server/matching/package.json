@@ -1,0 +1,17 @@
+{
+  "name": "treetracker-ndm-matching",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test *.test.cjs"
+  },
+  "dependencies": {
+    "express": "4.22.3",
+    "pg": "8.23.1",
+    "jose": "6.2.3",
+    "dotenv": "16.6.1"
+  }
+}
